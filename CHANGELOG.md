@@ -7,6 +7,14 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Added `as_str` and `Display` to `Oauth20AccessTokenErrorCode`, `Oauth20AuthErrorCode`, `Oauth20TokenRevokeErrorCode` and `Oauth20ClientRegisterErrorCode`, returning the code as sent on the wire.
+
+### Changed
+
+- Changed the `Display` of `Oauth20AuthErrorParams` to print the wire code (`access_denied`) instead of the variant's debug form (`AccessDenied`).
+
 ### Fixed
 
 - **BREAKING**: Fixed the `Unknown` arm of `Oauth20AccessTokenErrorCode`, `Oauth20AuthErrorCode`, `Oauth20TokenRevokeErrorCode` and

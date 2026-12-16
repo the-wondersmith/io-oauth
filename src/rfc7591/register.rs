@@ -55,6 +55,7 @@
 //! ```
 
 use alloc::{string::String, vec::Vec};
+use core::fmt;
 
 use io_http::{
     coroutine::*,
@@ -194,6 +195,25 @@ pub enum Oauth20ClientRegisterErrorCode {
     Unknown(String),
 }
 
+impl fmt::Display for Oauth20ClientRegisterErrorCode {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+impl Oauth20ClientRegisterErrorCode {
+    /// Returns the code as sent on the wire.
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::InvalidRedirectUri => "invalid_redirect_uri",
+            Self::InvalidClientMetadata => "invalid_client_metadata",
+            Self::InvalidSoftwareStatement => "invalid_software_statement",
+            Self::UnapprovedSoftwareStatement => "unapproved_software_statement",
+            Self::Unknown(code) => code,
+        }
+    }
+}
+
 /// Errors that can occur during the coroutine progression.
 #[derive(Debug, Error)]
 pub enum Oauth20ClientRegisterError {
@@ -304,9 +324,10 @@ impl Oauth20ClientRegister {
 
 #[cfg(test)]
 mod tests {
-    use alloc::{string::String, vec, vec::Vec};
+    use alloc::{format, string::String, vec, vec::Vec};
 
     use io_http::rfc9110::request::HttpRequest;
+    use serde::de::value::{Error as ValueError, StrDeserializer};
     use url::Url;
 
     use crate::rfc7591::register::*;
@@ -377,5 +398,31 @@ mod tests {
         let err = Oauth20ClientRegisterErrorParams::try_from(unknown.as_slice()).unwrap();
         let code = Oauth20ClientRegisterErrorCode::Unknown(String::from("not_in_the_registry"));
         assert_eq!(err.error, code);
+    }
+
+    #[test]
+    fn all_codes_round_trip_as_strings() {
+        let codes = [
+            Oauth20ClientRegisterErrorCode::InvalidRedirectUri,
+            Oauth20ClientRegisterErrorCode::InvalidClientMetadata,
+            Oauth20ClientRegisterErrorCode::InvalidSoftwareStatement,
+            Oauth20ClientRegisterErrorCode::UnapprovedSoftwareStatement,
+            Oauth20ClientRegisterErrorCode::Unknown(String::from("not_in_the_registry")),
+        ];
+
+        for code in codes {
+            let deserializer = StrDeserializer::<ValueError>::new(code.as_str());
+            let parsed = Oauth20ClientRegisterErrorCode::deserialize(deserializer).unwrap();
+            assert_eq!(parsed, code);
+        }
+    }
+
+    #[test]
+    fn display_writes_wire_strings() {
+        let code = Oauth20ClientRegisterErrorCode::InvalidRedirectUri;
+        assert_eq!(format!("{code}"), "invalid_redirect_uri");
+
+        let code = Oauth20ClientRegisterErrorCode::Unknown(String::from("not_in_the_registry"));
+        assert_eq!(format!("{code}"), "not_in_the_registry");
     }
 }

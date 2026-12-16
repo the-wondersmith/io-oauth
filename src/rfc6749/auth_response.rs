@@ -179,7 +179,7 @@ pub struct Oauth20AuthErrorParams<'a> {
 
 impl fmt::Display for Oauth20AuthErrorParams<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{:?}", self.error)?;
+        write!(f, "{}", self.error)?;
 
         if let Some(description) = &self.error_description {
             write!(f, ": {description}")?;
@@ -223,8 +223,35 @@ pub enum Oauth20AuthErrorCode {
     Unknown(String),
 }
 
+impl fmt::Display for Oauth20AuthErrorCode {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+impl Oauth20AuthErrorCode {
+    /// Returns the code as sent on the wire.
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::InvalidRequest => "invalid_request",
+            Self::UnauthorizedClient => "unauthorized_client",
+            Self::AccessDenied => "access_denied",
+            Self::UnsupportedResponseType => "unsupported_response_type",
+            Self::InvalidScope => "invalid_scope",
+            Self::ServerError => "server_error",
+            Self::TemporarilyUnavailable => "temporarily_unavailable",
+            Self::InvalidTarget => "invalid_target",
+            Self::Unknown(code) => code,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    use alloc::format;
+    use core::mem::discriminant;
+
+    use serde::de::value::{Error as ValueError, StrDeserializer};
     use url::Url;
 
     use crate::rfc6749::{auth_response::*, state::Oauth20State};
@@ -296,5 +323,47 @@ mod tests {
             params.error,
             Oauth20AuthErrorCode::Unknown(code) if code == "a_ficticious_error_code"
         ));
+    }
+
+    #[test]
+    fn all_codes_round_trip_as_strings() {
+        let codes = [
+            Oauth20AuthErrorCode::InvalidRequest,
+            Oauth20AuthErrorCode::UnauthorizedClient,
+            Oauth20AuthErrorCode::AccessDenied,
+            Oauth20AuthErrorCode::UnsupportedResponseType,
+            Oauth20AuthErrorCode::InvalidScope,
+            Oauth20AuthErrorCode::ServerError,
+            Oauth20AuthErrorCode::TemporarilyUnavailable,
+            Oauth20AuthErrorCode::InvalidTarget,
+            Oauth20AuthErrorCode::Unknown(String::from("not_in_the_registry")),
+        ];
+
+        for code in codes {
+            let deserializer = StrDeserializer::<ValueError>::new(code.as_str());
+            let parsed = Oauth20AuthErrorCode::deserialize(deserializer).unwrap();
+            assert_eq!(discriminant(&parsed), discriminant(&code));
+            assert_eq!(parsed.as_str(), code.as_str());
+        }
+    }
+
+    #[test]
+    fn display_writes_wire_strings() {
+        let code = Oauth20AuthErrorCode::InvalidRequest;
+        assert_eq!(format!("{code}"), "invalid_request");
+
+        let code = Oauth20AuthErrorCode::Unknown(String::from("not_in_the_registry"));
+        assert_eq!(format!("{code}"), "not_in_the_registry");
+    }
+
+    #[test]
+    fn error_params_display_wire_strings_and_descriptions() {
+        let params = Oauth20AuthErrorParams {
+            error: Oauth20AuthErrorCode::AccessDenied,
+            error_description: Some(Cow::Borrowed("the user said no")),
+            error_uri: None,
+        };
+
+        assert_eq!(format!("{params}"), "access_denied: the user said no");
     }
 }

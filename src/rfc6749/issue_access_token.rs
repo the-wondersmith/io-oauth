@@ -6,6 +6,7 @@
 //! grant coroutines.
 
 use alloc::string::String;
+use core::fmt;
 
 use secrecy::{ExposeSecret, SecretString};
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de::Error};
@@ -216,6 +217,34 @@ pub enum Oauth20AccessTokenErrorCode {
     Unknown(String),
 }
 
+impl fmt::Display for Oauth20AccessTokenErrorCode {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+impl Oauth20AccessTokenErrorCode {
+    /// Returns the code as sent on the wire.
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::InvalidClient => "invalid_client",
+            Self::InvalidGrant => "invalid_grant",
+            Self::InvalidRequest => "invalid_request",
+            Self::InvalidScope => "invalid_scope",
+            Self::UnauthorizedClient => "unauthorized_client",
+            Self::UnsupportedGrantType => "unsupported_grant_type",
+            Self::AuthorizationPending => "authorization_pending",
+            Self::SlowDown => "slow_down",
+            Self::AccessDenied => "access_denied",
+            Self::ExpiredToken => "expired_token",
+            Self::AuthorizationDeclined => "authorization_declined",
+            Self::BadVerificationCode => "bad_verification_code",
+            Self::InvalidTarget => "invalid_target",
+            Self::Unknown(code) => code,
+        }
+    }
+}
+
 fn default_token_type() -> String {
     String::from("Bearer")
 }
@@ -251,6 +280,10 @@ fn serialize_opt_secret_string<S: Serializer>(
 
 #[cfg(test)]
 mod tests {
+    use alloc::format;
+
+    use serde::de::value::{Error as ValueError, StrDeserializer};
+
     use crate::rfc6749::issue_access_token::*;
 
     #[test]
@@ -305,5 +338,40 @@ mod tests {
     fn a_non_string_code_is_rejected() {
         let body = br#"{"error":42}"#;
         Oauth20AccessTokenErrorParams::try_from(body.as_slice()).unwrap();
+    }
+
+    #[test]
+    fn all_codes_round_trip_as_strings() {
+        let codes = [
+            Oauth20AccessTokenErrorCode::InvalidClient,
+            Oauth20AccessTokenErrorCode::InvalidGrant,
+            Oauth20AccessTokenErrorCode::InvalidRequest,
+            Oauth20AccessTokenErrorCode::InvalidScope,
+            Oauth20AccessTokenErrorCode::UnauthorizedClient,
+            Oauth20AccessTokenErrorCode::UnsupportedGrantType,
+            Oauth20AccessTokenErrorCode::AuthorizationPending,
+            Oauth20AccessTokenErrorCode::SlowDown,
+            Oauth20AccessTokenErrorCode::AccessDenied,
+            Oauth20AccessTokenErrorCode::ExpiredToken,
+            Oauth20AccessTokenErrorCode::AuthorizationDeclined,
+            Oauth20AccessTokenErrorCode::BadVerificationCode,
+            Oauth20AccessTokenErrorCode::InvalidTarget,
+            Oauth20AccessTokenErrorCode::Unknown(String::from("not_in_the_registry")),
+        ];
+
+        for code in codes {
+            let deserializer = StrDeserializer::<ValueError>::new(code.as_str());
+            let parsed = Oauth20AccessTokenErrorCode::deserialize(deserializer).unwrap();
+            assert_eq!(parsed, code);
+        }
+    }
+
+    #[test]
+    fn display_writes_wire_strings() {
+        let code = Oauth20AccessTokenErrorCode::InvalidClient;
+        assert_eq!(format!("{code}"), "invalid_client");
+
+        let code = Oauth20AccessTokenErrorCode::Unknown(String::from("not_in_the_registry"));
+        assert_eq!(format!("{code}"), "not_in_the_registry");
     }
 }
