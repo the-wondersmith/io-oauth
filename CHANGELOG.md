@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- **BREAKING**: Marked the wire error code enums `#[non_exhaustive]`: `Oauth20AccessTokenErrorCode`, `Oauth20AuthErrorCode`, `Oauth20TokenRevokeErrorCode` and `Oauth20ClientRegisterErrorCode`.
+
+  Their registries are open: IANA, OpenID Connect and providers keep adding codes. Typing a new one no longer breaks a downstream match, which gains a wildcard arm now, once.
+
 ## [0.8.0] - 2026-11-21
 
 ### Changed

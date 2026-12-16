@@ -3,9 +3,8 @@
 //! Parses the redirected URL back into an authorization code or an
 //! error, and validates the echoed CSRF state and the RFC 9207 issuer.
 
-use core::fmt;
-
 use alloc::borrow::Cow;
+use core::fmt;
 
 use log::debug;
 use serde::{
@@ -188,6 +187,7 @@ impl fmt::Display for Oauth20AuthErrorParams<'_> {
 /// The error code of an authorization error response.
 ///
 /// Refs: <https://datatracker.ietf.org/doc/html/rfc6749#section-4.1.2.1>
+#[non_exhaustive]
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Oauth20AuthErrorCode {
