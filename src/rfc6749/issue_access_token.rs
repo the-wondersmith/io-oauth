@@ -202,6 +202,16 @@ pub enum Oauth20AccessTokenErrorCode {
     ///
     /// Non-standard Microsoft Entra code.
     BadVerificationCode,
+    /// The grant needs the end user again, for example for another
+    /// authentication step: send them back to the authorization endpoint.
+    ///
+    /// Non-standard Microsoft Entra code: OpenID Connect defines it for the
+    /// authorization endpoint only, and Entra also returns it from the token
+    /// endpoint, on a code exchange or a refresh.
+    ///
+    /// Refs: <https://openid.net/specs/openid-connect-core-1_0.html#AuthError>,
+    ///       <https://learn.microsoft.com/entra/identity-platform/v2-oauth2-auth-code-flow#error-codes-for-token-endpoint-errors>
+    InteractionRequired,
     /// The `resource` parameter is invalid or missing (RFC 8707).
     ///
     /// A server bound to a resource answers this to a request carrying none:
@@ -281,5 +291,19 @@ mod tests {
     fn http_date_with_day_zero_returns_none() {
         let date = parse_http_date("Sat, 00 Mar 2026 00:00:00 GMT");
         assert_eq!(date, None);
+    }
+
+    #[test]
+    fn interaction_required_returns_its_code() {
+        let body = br#"{"error":"interaction_required","error_description":"AADSTS50076: multi-factor authentication required","error_codes":[50076]}"#;
+        let err = Oauth20AccessTokenErrorParams::try_from(body.as_slice()).unwrap();
+        assert_eq!(err.error, Oauth20AccessTokenErrorCode::InteractionRequired);
+    }
+
+    #[test]
+    fn an_unregistered_code_returns_unknown() {
+        let body = br#"{"error":"not_in_the_registry"}"#;
+        let err = Oauth20AccessTokenErrorParams::try_from(body.as_slice()).unwrap();
+        assert_eq!(err.error, Oauth20AccessTokenErrorCode::Unknown);
     }
 }
