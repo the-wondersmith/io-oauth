@@ -269,6 +269,7 @@ impl TryFrom<&[u8]> for Oauth20TokenRevokeErrorParams {
 }
 
 /// The error code of the [`Oauth20TokenRevokeErrorParams`].
+#[non_exhaustive]
 #[derive(Clone, Debug, Eq, PartialEq, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Oauth20TokenRevokeErrorCode {

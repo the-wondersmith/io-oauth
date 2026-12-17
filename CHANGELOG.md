@@ -16,6 +16,12 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   It previously parsed as `Unknown`, meaning clients could not tell "send the user back to the authorization endpoint" from errors they do
   not handle.
 
+### Changed
+
+- **BREAKING**: Marked the wire error code enums `#[non_exhaustive]`: `Oauth20AccessTokenErrorCode`, `Oauth20AuthErrorCode`, `Oauth20TokenRevokeErrorCode` and `Oauth20ClientRegisterErrorCode`.
+
+  Their registries are open: IANA, OpenID Connect and providers keep adding codes. Typing a new one no longer breaks a downstream match, which gains a wildcard arm now, once.
+
 ## [0.8.0] - 2026-11-21
 
 ### Changed

@@ -176,6 +176,7 @@ impl TryFrom<&[u8]> for Oauth20ClientRegisterErrorParams {
 }
 
 /// The error code of the [`Oauth20ClientRegisterErrorParams`].
+#[non_exhaustive]
 #[derive(Clone, Debug, Eq, PartialEq, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Oauth20ClientRegisterErrorCode {
