@@ -53,6 +53,7 @@ use alloc::{
     string::{String, ToString},
     vec::Vec,
 };
+use core::fmt;
 
 use io_http::{
     coroutine::*,
@@ -281,16 +282,36 @@ pub enum Oauth20TokenRevokeErrorCode {
     UnauthorizedClient,
     /// The server does not support revoking this kind of token.
     UnsupportedTokenType,
-    /// Any unregistered code, kept for provider-specific extensions.
-    #[serde(other)]
-    Unknown,
+    /// Any unregistered code, kept verbatim for provider-specific extensions.
+    #[serde(untagged)]
+    Unknown(String),
+}
+
+impl fmt::Display for Oauth20TokenRevokeErrorCode {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+impl Oauth20TokenRevokeErrorCode {
+    /// Returns the code as sent on the wire.
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::InvalidClient => "invalid_client",
+            Self::InvalidRequest => "invalid_request",
+            Self::UnauthorizedClient => "unauthorized_client",
+            Self::UnsupportedTokenType => "unsupported_token_type",
+            Self::Unknown(code) => code,
+        }
+    }
 }
 
 #[cfg(test)]
 mod tests {
-    use alloc::{string::String, vec::Vec};
+    use alloc::{format, string::String, vec::Vec};
 
     use io_http::rfc9110::request::HttpRequest;
+    use serde::de::value::{Error as ValueError, StrDeserializer};
     use url::Url;
 
     use crate::rfc7009::revoke::*;
@@ -348,6 +369,14 @@ mod tests {
     }
 
     #[test]
+    fn an_unregistered_code_is_kept_verbatim() {
+        let body = br#"{"error":"not_in_the_registry"}"#;
+        let err = Oauth20TokenRevokeErrorParams::try_from(body.as_slice()).unwrap();
+        let code = Oauth20TokenRevokeErrorCode::Unknown(String::from("not_in_the_registry"));
+        assert_eq!(err.error, code);
+    }
+
+    #[test]
     fn unavailable_without_body_returns_its_status() {
         let result = revoke(b"HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\n\r\n");
 
@@ -355,5 +384,31 @@ mod tests {
             result,
             Oauth20TokenRevokeResult::Err(Oauth20TokenRevokeError::Status(503))
         ));
+    }
+
+    #[test]
+    fn all_codes_round_trip_as_strings() {
+        let codes = [
+            Oauth20TokenRevokeErrorCode::InvalidClient,
+            Oauth20TokenRevokeErrorCode::InvalidRequest,
+            Oauth20TokenRevokeErrorCode::UnauthorizedClient,
+            Oauth20TokenRevokeErrorCode::UnsupportedTokenType,
+            Oauth20TokenRevokeErrorCode::Unknown(String::from("not_in_the_registry")),
+        ];
+
+        for code in codes {
+            let deserializer = StrDeserializer::<ValueError>::new(code.as_str());
+            let parsed = Oauth20TokenRevokeErrorCode::deserialize(deserializer).unwrap();
+            assert_eq!(parsed, code);
+        }
+    }
+
+    #[test]
+    fn display_writes_wire_strings() {
+        let code = Oauth20TokenRevokeErrorCode::InvalidClient;
+        assert_eq!(format!("{code}"), "invalid_client");
+
+        let code = Oauth20TokenRevokeErrorCode::Unknown(String::from("not_in_the_registry"));
+        assert_eq!(format!("{code}"), "not_in_the_registry");
     }
 }

@@ -16,11 +16,24 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   It previously parsed as `Unknown`, meaning clients could not tell "send the user back to the authorization endpoint" from errors they do
   not handle.
 
+- Added `as_str` and `Display` to `Oauth20AccessTokenErrorCode`, `Oauth20AuthErrorCode`, `Oauth20TokenRevokeErrorCode` and `Oauth20ClientRegisterErrorCode`, returning the code as sent on the wire.
+
 ### Changed
 
 - **BREAKING**: Marked the wire error code enums `#[non_exhaustive]`: `Oauth20AccessTokenErrorCode`, `Oauth20AuthErrorCode`, `Oauth20TokenRevokeErrorCode` and `Oauth20ClientRegisterErrorCode`.
 
   Their registries are open: IANA, OpenID Connect and providers keep adding codes. Typing a new one no longer breaks a downstream match, which gains a wildcard arm now, once.
+
+- Changed the `Display` of `Oauth20AuthErrorParams` to print the wire code (`access_denied`) instead of the variant's debug form (`AccessDenied`).
+
+### Fixed
+
+- **BREAKING**: Fixed the `Unknown` arm of `Oauth20AccessTokenErrorCode`, `Oauth20AuthErrorCode`, `Oauth20TokenRevokeErrorCode` and
+  `Oauth20ClientRegisterErrorCode` to keep the unregistered code verbatim, as `Unknown(String)`.
+
+  The token and authorization specs promised any unregistered code was kept verbatim, and the revocation spec now does too; previously the
+  unit variant dropped it, meaning a caller could not tell one unregistered code from another without parsing the body again. A pattern on
+  `Unknown` now becomes `Unknown(_)` or binds the unknown code value.
 
 ## [0.8.0] - 2026-11-21
 
