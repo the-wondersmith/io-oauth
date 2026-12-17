@@ -9,7 +9,7 @@ status: current
 The token endpoint response shared by every grant (RFC 6749 section 5), and the refresh exchange trading a refresh token for a fresh access token (section 6).
 
 ### Requirement: Token response
-The token endpoint response SHALL parse into either the success params (access token, token type, lifetime, refresh token, granted scope) or the error params (code, description, URI). A response is a value, not an error: an OAuth-level rejection SHALL reach the caller as parsed error params rather than as a transport failure.
+The token endpoint response SHALL parse into either the success params (access token, token type, lifetime, refresh token, granted scope, and every other member as an extra, kept as sent) or the error params (code, description, URI). A response is a value, not an error: an OAuth-level rejection SHALL reach the caller as parsed error params rather than as a transport failure.
 
 ### Requirement: Lenient success parsing
 A success response SHALL NOT be dropped over the two deviations servers are known for: a missing `token_type` SHALL default to `Bearer`, and the lifetime SHALL be read from a number or from a numeric string, into 64 bits. Any other shape of the lifetime SHALL stay a parse error.
@@ -30,4 +30,4 @@ An error code SHALL keep its wire spelling even where the crate otherwise shorte
 Refreshing SHALL send the refresh token with the client id, the optional client secret and an optional scope narrowing the original one. A convenience constructor SHALL build the params from a client id and refresh token alone.
 
 ### Requirement: Secret handling
-Secret-bearing values (client secret, issued tokens, device code, signed assertion, CSRF state) SHALL be carried in secrecy wrappers, so a debug rendering never prints them and exposure is an explicit call. Request params carrying a secret SHALL NOT implement `Display`: their form body SHALL come from an explicit body builder. A coroutine's debug rendering SHALL NOT print the request it holds.
+Secret-bearing values (client secret, issued tokens, device code, signed assertion, CSRF state) SHALL be carried in secrecy wrappers, so a debug rendering never prints them and exposure is an explicit call. A token response extra SHALL count as secret-bearing: a debug rendering of the success params SHALL print each extra's name and never its value. Request params carrying a secret SHALL NOT implement `Display`: their form body SHALL come from an explicit body builder. A coroutine's debug rendering SHALL NOT print the request it holds.

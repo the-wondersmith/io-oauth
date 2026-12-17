@@ -995,7 +995,7 @@ mod tests {
 
         thread::spawn(move || {
             let mut client = Oauth20ClientStd::new(io::empty(), token_endpoint, "client");
-            tx.send(client.await_device_access_token(&Tls::default(), &device))
+            let _ = tx.send(client.await_device_access_token(&Tls::default(), &device));
         });
 
         let response = rx
