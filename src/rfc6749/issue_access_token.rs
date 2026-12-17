@@ -5,11 +5,12 @@
 //! the access token request, refresh, client credentials and device
 //! grant coroutines.
 
-use alloc::string::String;
+use alloc::{collections::BTreeMap, string::String};
 use core::fmt;
 
 use secrecy::{ExposeSecret, SecretString};
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de::Error};
+use serde_json::Value;
 
 /// The access token response: success params, or error params.
 ///
@@ -20,7 +21,7 @@ pub type Oauth20AccessTokenResponse =
 /// The successful access token response.
 ///
 /// Refs: <https://datatracker.ietf.org/doc/html/rfc6749#section-5.1>
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 pub struct Oauth20AccessTokenSuccessParams {
     /// The issued access token.
     #[serde(serialize_with = "serialize_secret_string")]
@@ -51,6 +52,48 @@ pub struct Oauth20AccessTokenSuccessParams {
     /// expires_in` against their own clock.
     #[serde(default)]
     pub issued_at: Option<u64>,
+    /// Every member RFC 6749 section 5.1 does not define, as sent.
+    ///
+    /// Values may be sensitive, so the debug rendering shows the keys only.
+    ///
+    /// Refs: <https://datatracker.ietf.org/doc/html/rfc6749#section-5.1>
+    #[serde(flatten)]
+    pub extras: BTreeMap<String, Value>,
+}
+
+impl fmt::Debug for Oauth20AccessTokenSuccessParams {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let Self {
+            access_token,
+            token_type,
+            expires_in,
+            refresh_token,
+            scope,
+            issued_at,
+            extras,
+        } = self;
+
+        f.debug_struct("Oauth20AccessTokenSuccessParams")
+            .field("access_token", access_token)
+            .field("token_type", token_type)
+            .field("expires_in", expires_in)
+            .field("refresh_token", refresh_token)
+            .field("scope", scope)
+            .field("issued_at", issued_at)
+            .field("extras", &RedactedValues(extras))
+            .finish()
+    }
+}
+
+/// Debug-renders a map by its keys, every value redacted.
+struct RedactedValues<'a>(&'a BTreeMap<String, Value>);
+
+impl fmt::Debug for RedactedValues<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_map()
+            .entries(self.0.keys().map(|key| (key, "[REDACTED]")))
+            .finish()
+    }
 }
 
 /// Parses an HTTP IMF-fixdate into Unix epoch seconds (UTC).
@@ -393,5 +436,67 @@ mod tests {
 
         let code = Oauth20AccessTokenErrorCode::Unknown(String::from("not_in_the_registry"));
         assert_eq!(format!("{code}"), "not_in_the_registry");
+    }
+
+    const PARAMS_WITH_EXTRAS: &[u8] = br#"{
+        "access_token": "access-token-value",
+        "token_type": "Bearer",
+        "expires_in": 3599,
+        "ext_expires_in": 3599,
+        "refresh_token": "refresh-token-value",
+        "scope": "openid offline_access",
+        "id_token": "id.token.value"
+    }"#;
+
+    #[test]
+    fn extras_collect_unnamed_members_as_sent() {
+        let params = Oauth20AccessTokenSuccessParams::try_from(PARAMS_WITH_EXTRAS).unwrap();
+
+        let extras = BTreeMap::from([
+            (String::from("ext_expires_in"), Value::from(3599)),
+            (String::from("id_token"), Value::from("id.token.value")),
+        ]);
+        assert_eq!(params.extras, extras);
+        assert_eq!(params.access_token.expose_secret(), "access-token-value");
+        assert_eq!(params.expires_in, Some(3599));
+    }
+
+    #[test]
+    fn a_response_without_extras_leaves_them_empty() {
+        let body = br#"{"access_token":"access-token-value","token_type":"Bearer"}"#;
+        let params = Oauth20AccessTokenSuccessParams::try_from(body.as_slice()).unwrap();
+
+        assert!(params.extras.is_empty());
+    }
+
+    #[test]
+    fn lenient_parsing_holds_beside_extras() {
+        let body = br#"{"access_token":"access-token-value","expires_in":"3600","id_token":"id.token.value"}"#;
+        let params = Oauth20AccessTokenSuccessParams::try_from(body.as_slice()).unwrap();
+
+        assert_eq!(params.token_type, "Bearer");
+        assert_eq!(params.expires_in, Some(3600));
+        assert_eq!(params.extras.len(), 1);
+    }
+
+    #[test]
+    fn debug_names_extra_fields_and_redacts_values() {
+        let params = Oauth20AccessTokenSuccessParams::try_from(PARAMS_WITH_EXTRAS).unwrap();
+        let debug = format!("{params:?}");
+
+        assert!(debug.contains(r#""id_token": "[REDACTED]""#));
+        assert!(debug.contains(r#""ext_expires_in": "[REDACTED]""#));
+        assert!(!debug.contains("id.token.value"));
+        assert!(!debug.contains("access-token-value"));
+        assert!(!debug.contains("refresh-token-value"));
+    }
+
+    #[test]
+    fn serialization_writes_the_extras_back_out() {
+        let params = Oauth20AccessTokenSuccessParams::try_from(PARAMS_WITH_EXTRAS).unwrap();
+        let json = String::try_from(&params).unwrap();
+        let reparsed = Oauth20AccessTokenSuccessParams::try_from(json.as_bytes()).unwrap();
+
+        assert_eq!(reparsed.extras, params.extras);
     }
 }

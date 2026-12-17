@@ -20,6 +20,10 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **BREAKING**: Changed `rfc6749::issue_access_token::Oauth20AccessTokenSuccessParams` to carry `extras`, every token response member RFC 6749 section 5.1 does not define.
+
+  Each value is kept as sent, as a `serde_json::Value`. Values may be sensitive, so the debug rendering shows the keys only; serializing the params writes them back out.
+
 - **BREAKING**: Marked the wire error code enums `#[non_exhaustive]`: `Oauth20AccessTokenErrorCode`, `Oauth20AuthErrorCode`, `Oauth20TokenRevokeErrorCode` and `Oauth20ClientRegisterErrorCode`.
 
   Their registries are open: IANA, OpenID Connect and providers keep adding codes. Typing a new one no longer breaks a downstream match, which gains a wildcard arm now, once.
